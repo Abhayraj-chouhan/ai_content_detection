@@ -1,4 +1,22 @@
-**/package-lock.json linguist-detectable=false
+# ==============================================================================
+# GitHub Linguist Configuration
+# Prioritizes Python and excludes UI/extension JavaScript from repository stats
+# ==============================================================================
+
+# Exclude frontend UI JavaScript and CSS from language stats
+frontend/** linguist-detectable=false
+frontend/** linguist-vendored
+
+# Exclude browser extension JavaScript and CSS from language stats
+extension/** linguist-detectable=false
+extension/** linguist-vendored
+
+# Ignore JSON, CSS, and HTML files from language stats
+*.json linguist-detectable=false
+*.css linguist-detectable=false
+*.html linguist-detectable=false
 package-lock.json linguist-detectable=false
-**/dist/** linguist-detectable=false
+
+# Count Jupyter Notebooks directly as Python
 *.ipynb linguist-language=Python
+*.ipynb linguist-detectable=true
