@@ -1,0 +1,297 @@
+@import "tailwindcss";
+
+/* ── Variables ────────────────────────────────────────────────────── */
+:root {
+  --glass-bg: rgba(15, 23, 42, 0.65);
+  --glass-border: rgba(99, 102, 241, 0.15);
+  --glow-indigo: rgba(99, 102, 241, 0.25);
+  --glow-violet: rgba(139, 92, 246, 0.2);
+  --glow-emerald: rgba(16, 185, 129, 0.2);
+  --glow-rose: rgba(244, 63, 94, 0.2);
+}
+
+html.light,
+.light {
+  --glass-bg: rgba(255, 255, 255, 0.88);
+  --glass-border: rgba(99, 102, 241, 0.2);
+  --glow-indigo: rgba(99, 102, 241, 0.12);
+  --glow-violet: rgba(139, 92, 246, 0.1);
+  --glow-emerald: rgba(16, 185, 129, 0.15);
+  --glow-rose: rgba(244, 63, 94, 0.15);
+}
+
+html,
+body {
+  @apply bg-zinc-950 text-gray-100 antialiased;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+  max-width: 100vw;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+html.light body,
+.light {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+/* ── Glassmorphism ────────────────────────────────────────────────── */
+.glass {
+  background: var(--glass-bg);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid var(--glass-border);
+  transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.glass-subtle {
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(99, 102, 241, 0.08);
+  transition: background 0.3s ease, border-color 0.3s ease;
+}
+
+.light .glass {
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(99, 102, 241, 0.18);
+  box-shadow: 0 4px 20px -2px rgba(99, 102, 241, 0.06);
+}
+
+.light .glass-subtle {
+  background: rgba(241, 245, 249, 0.85);
+  border: 1px solid rgba(99, 102, 241, 0.15);
+}
+
+/* ── Glow effects ────────────────────────────────────────────────── */
+.glow-indigo {
+  box-shadow: 0 0 20px var(--glow-indigo), inset 0 0 20px rgba(99, 102, 241, 0.05);
+}
+
+.glow-emerald {
+  box-shadow: 0 0 20px var(--glow-emerald), inset 0 0 20px rgba(16, 185, 129, 0.05);
+}
+
+.glow-rose {
+  box-shadow: 0 0 20px var(--glow-rose), inset 0 0 20px rgba(244, 63, 94, 0.05);
+}
+
+.glow-violet {
+  box-shadow: 0 0 20px var(--glow-violet), inset 0 0 20px rgba(139, 92, 246, 0.05);
+}
+
+/* ── Animated gradient bg ────────────────────────────────────────── */
+.bg-mesh {
+  background:
+    radial-gradient(ellipse at 10% 20%, rgba(99, 102, 241, 0.08) 0%, transparent 50%),
+    radial-gradient(ellipse at 90% 80%, rgba(139, 92, 246, 0.06) 0%, transparent 50%),
+    radial-gradient(ellipse at 50% 50%, rgba(16, 185, 129, 0.04) 0%, transparent 60%);
+}
+
+.light.bg-mesh,
+.light .bg-mesh {
+  background:
+    radial-gradient(ellipse at 10% 20%, rgba(99, 102, 241, 0.08) 0%, transparent 50%),
+    radial-gradient(ellipse at 90% 80%, rgba(139, 92, 246, 0.06) 0%, transparent 50%),
+    radial-gradient(ellipse at 50% 50%, rgba(16, 185, 129, 0.05) 0%, transparent 60%),
+    #f8fafc;
+}
+
+/* ── Light Mode Text & Component Adaptations ──────────────────────── */
+.light h1,
+.light h2,
+.light h3,
+.light h4 {
+  color: #0f172a !important;
+}
+
+.light .text-gray-100,
+.light .text-gray-200 {
+  color: #0f172a !important;
+}
+
+.light .text-gray-300 {
+  color: #1e293b !important;
+}
+
+.light .text-gray-400 {
+  color: #475569 !important;
+}
+
+.light .text-gray-500 {
+  color: #64748b !important;
+}
+
+.light .text-gray-600 {
+  color: #94a3b8 !important;
+}
+
+.light textarea {
+  color: #0f172a !important;
+}
+
+.light textarea::placeholder {
+  color: #94a3b8 !important;
+}
+
+.light .bg-slate-900\/60,
+.light .bg-slate-950,
+.light .bg-zinc-900 {
+  background-color: rgba(241, 245, 249, 0.9) !important;
+  border-color: rgba(203, 213, 225, 0.9) !important;
+}
+
+.light .bg-black\/40 {
+  background-color: rgba(226, 232, 240, 0.8) !important;
+}
+
+.light .border-gray-800,
+.light .border-gray-800\/50,
+.light .border-gray-800\/60,
+.light .border-gray-800\/80 {
+  border-color: rgba(203, 213, 225, 0.6) !important;
+}
+
+.light footer {
+  color: #334155 !important;
+  border-top-color: rgba(203, 213, 225, 0.7) !important;
+}
+
+.light .recharts-text {
+  fill: #475569 !important;
+}
+
+.light .recharts-cartesian-axis-line {
+  stroke: rgba(99, 102, 241, 0.25) !important;
+}
+
+.light .recharts-cartesian-grid-horizontal line,
+.light .recharts-cartesian-grid-vertical line {
+  stroke: rgba(99, 102, 241, 0.12) !important;
+}
+
+/* ── Scanline animation ──────────────────────────────────────────── */
+@keyframes scanline {
+  0% {
+    transform: translateY(-100%);
+  }
+
+  100% {
+    transform: translateY(400%);
+  }
+}
+
+.scanline {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.scanline::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, transparent, rgba(99, 102, 241, 0.6), rgba(139, 92, 246, 0.4), transparent);
+  box-shadow: 0 0 15px rgba(99, 102, 241, 0.5);
+  animation: scanline 2s ease-in-out infinite;
+}
+
+/* ── Pulse dot ───────────────────────────────────────────────────── */
+@keyframes pulse-dot {
+
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.5;
+    transform: scale(1.5);
+  }
+}
+
+.pulse-dot {
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+
+/* ── Probability bar ─────────────────────────────────────────────── */
+.prob-bar-fill {
+  transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ── Scrollbar ───────────────────────────────────────────────────── */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(99, 102, 241, 0.3);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(99, 102, 241, 0.5);
+}
+
+/* ── Drop zone ───────────────────────────────────────────────────── */
+.drop-zone {
+  border: 2px dashed rgba(99, 102, 241, 0.3);
+  transition: all 0.3s ease;
+}
+
+.drop-zone:hover,
+.drop-zone.active {
+  border-color: rgba(99, 102, 241, 0.6);
+  box-shadow: 0 0 30px rgba(99, 102, 241, 0.15), inset 0 0 30px rgba(99, 102, 241, 0.05);
+}
+
+.light .drop-zone {
+  border-color: rgba(99, 102, 241, 0.35);
+  background: rgba(255, 255, 255, 0.6);
+}
+
+/* ── Mobile Media Queries ────────────────────────────────────────── */
+@media (max-width: 640px) {
+
+  .glass {
+    padding: 1rem;
+    border-radius: 1rem;
+  }
+
+  textarea {
+    font-size: 14px !important;
+  }
+
+  button,
+  a {
+    min-height: 36px;
+  }
+
+  .drop-zone {
+    padding: 1.5rem 1rem;
+  }
+
+  .recharts-responsive-container {
+    min-height: 180px !important;
+  }
+}
+
+@media (max-width: 480px) {
+
+  h1 {
+    font-size: 1.1rem;
+  }
+
+  .glass {
+    padding: 0.875rem;
+  }
+}

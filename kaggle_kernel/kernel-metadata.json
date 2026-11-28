@@ -1,0 +1,16 @@
+{
+  "id": "abhayrajsinghchouhan/sentinel-mobilenetv2-ff-c23",
+  "title": "Sentinel MobileNetV2 FF-C23",
+  "code_file": "train_notebook.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "dataset_sources": [
+    "xdxd003/ff-c23"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}

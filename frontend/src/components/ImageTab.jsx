@@ -1,0 +1,703 @@
+import { useState, useRef, useCallback } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import {
+  Upload,
+  ImageIcon,
+  Loader2,
+  Sparkles,
+  Eye,
+  ZoomIn,
+  Copy,
+  Check,
+  Download,
+  HelpCircle,
+  Layers,
+  Camera,
+  Wand2,
+  Film,
+  Video,
+  Clock,
+  Activity,
+  Trash2
+} from 'lucide-react'
+import { detectImage, detectVideo } from '../api'
+import { addHistory } from '../history'
+import { generateSampleImage } from '../sampleImages'
+import GlassCard from './GlassCard'
+import RadialGauge from './RadialGauge'
+import ForensicRadar from './ForensicRadar'
+import VideoTimelineChart from './VideoTimelineChart'
+
+const IMAGE_METRIC_INFOS = {
+  'Edge Density': 'Concentration of sharp micro-edges. Diffusion models (Midjourney/DALL-E) often produce unnaturally smoothed edge transitions or micro-blurring.',
+  'Noise σ': 'Standard deviation of high-frequency sensor noise. Physical camera sensors always introduce Poisson-Gaussian noise; AI synthesizers struggle to replicate realistic grain.',
+  'Laplacian Var': 'Focus and sharpness dispersion. Extremely low variance suggests synthetic denoising; extreme high variance can indicate unnatural algorithmic edge contrast.',
+  'HF Ratio': 'High-Frequency energy ratio via 2D FFT. AI-generated images exhibit distinct frequency roll-off dropouts compared to real optical lenses.',
+  'Avg Entropy': 'Average RGB information entropy across color channels. Synthetic images often exhibit abnormal channel correlations.',
+  'Smoothness': 'Pixel gradient continuity. Measures unnatural skin or surface airbrushing common in generative adversarial and diffusion networks.',
+  'Pattern Uniformity': 'Structural repetitive grid regularity. Reveals generator upsampling checkerboard artifacts.',
+  'Compression': 'JPEG 8x8 discrete cosine transform block consistency. Uncompressed synthetic saves lack standard camera compression block structures.',
+}
+
+export default function ImageTab({ onHistoryChange }) {
+  const [file, setFile] = useState(null)
+  const [preview, setPreview] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [result, setResult] = useState(null)
+  const [error, setError] = useState(null)
+  const [dragOver, setDragOver] = useState(false)
+  const [viewMode, setViewMode] = useState('normal') // 'normal' | 'edges' | 'invert'
+  const [zoomLevel, setZoomLevel] = useState(400) // 200%, 400%, 800%
+  const [lensPos, setLensPos] = useState({ x: 50, y: 50 })
+  const [copied, setCopied] = useState(false)
+  const [activeMetricTooltip, setActiveMetricTooltip] = useState(null)
+  const inputRef = useRef()
+
+  const handleClear = () => {
+    setFile(null)
+    setPreview(null)
+    setResult(null)
+    setError(null)
+  }
+
+  const handleFile = useCallback((f) => {
+    if (!f) return
+    setFile(f)
+    setPreview(URL.createObjectURL(f))
+    setResult(null)
+    setError(null)
+  }, [])
+
+  const onDrop = useCallback(
+    (e) => {
+      e.preventDefault()
+      setDragOver(false)
+      handleFile(e.dataTransfer.files[0])
+    },
+    [handleFile]
+  )
+
+  const loadSample = async (type) => {
+    setLoading(true)
+    setError(null)
+    try {
+      const sampleFile = await generateSampleImage(type)
+      handleFile(sampleFile)
+    } catch (err) {
+      setError('Could not generate sample image.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const isVideo = Boolean(
+    file?.type?.startsWith('video/') ||
+    /\.(mp4|webm|mov|avi|mkv)$/i.test(file?.name || '')
+  )
+
+  const analyze = async () => {
+    if (!file) return
+    setLoading(true)
+    setError(null)
+    try {
+      const r = isVideo ? await detectVideo(file) : await detectImage(file)
+      setResult(r)
+      onHistoryChange?.(addHistory({ type: isVideo ? 'video' : 'image', fileName: file.name, ...r }))
+    } catch (e) {
+      setError(e.response?.data?.detail || e.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleLens = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    setLensPos({
+      x: ((e.clientX - rect.left) / rect.width) * 100,
+      y: ((e.clientY - rect.top) / rect.height) * 100,
+    })
+  }
+
+  const handleCopyReport = () => {
+    if (!result) return
+    const f = result.forensics || {}
+    const exif = f.exif || {}
+    const summary = [
+      `🛡️ SENTINEL AI IMAGE FORENSICS REPORT`,
+      `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
+      `• File: ${file?.name ?? 'image'} (${f.width}×${f.height}, ${f.format})`,
+      `• Verdict: ${result.verdict} (${(result.ai_probability * 100).toFixed(1)}% AI Probability)`,
+      `• Confidence: ${result.confidence}`,
+      `• Explanation: ${result.explanation}`,
+      `• EXIF Present: ${exif.has_exif ? 'Yes' : 'No (AI Indicator)'}`,
+      `• Edge Density: ${f.edge_density ?? 'N/A'} | Noise σ: ${f.noise_std ?? 'N/A'}`,
+      `• High-Freq Ratio: ${f.high_freq_ratio ?? 'N/A'}`,
+      `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
+      `Generated by Sentinel AI Platform`,
+    ].join('\n')
+
+    navigator.clipboard.writeText(summary)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  const handleExportJson = () => {
+    if (!result) return
+    const blob = new Blob(
+      [JSON.stringify({ fileName: file?.name, result, timestamp: new Date().toISOString() }, null, 2)],
+      { type: 'application/json' }
+    )
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `sentinel_image_forensics_${Date.now()}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const f = result?.forensics || {}
+  const exif = f.exif || {}
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-5">
+      {/* Engine Status Banner */}
+      <div className="flex items-center justify-between px-4 py-2.5 rounded-2xl glass-subtle border border-indigo-500/20 text-xs">
+        <div className="flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+          <span className="font-semibold text-gray-200">FaceForensics++ Deepfake Detection Engine Active</span>
+          <span className="hidden sm:inline px-2 py-0.5 rounded-full text-[10px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-mono">
+            MobileNetV2 • c23 Fine-Tuned
+          </span>
+        </div>
+        <span className="text-[11px] text-gray-400">Detects FaceSwap, Deepfakes & AI Synthetics</span>
+      </div>
+
+      {/* Sample preset buttons */}
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-xs text-gray-400 font-medium mr-1 flex items-center gap-1">
+            <Sparkles size={12} className="text-indigo-400" /> Quick Test Samples:
+          </span>
+          <button
+            onClick={() => loadSample('ai_synthetic')}
+            className="text-xs px-3 py-1.5 rounded-full glass-subtle hover:border-indigo-500/40 text-gray-300 hover:text-white transition-all hover:scale-105 active:scale-95 flex items-center gap-1.5"
+          >
+            <Wand2 size={12} className="text-indigo-400" />
+            🎭 Deepfake / AI Artifacts
+          </button>
+          <button
+            onClick={() => loadSample('real_photo')}
+            className="text-xs px-3 py-1.5 rounded-full glass-subtle hover:border-emerald-500/40 text-gray-300 hover:text-white transition-all hover:scale-105 active:scale-95 flex items-center gap-1.5"
+          >
+            <Camera size={12} className="text-emerald-400" />
+            📸 Authentic Camera Portrait
+          </button>
+          <button
+            onClick={() => loadSample('geometric')}
+            className="text-xs px-3 py-1.5 rounded-full glass-subtle hover:border-violet-500/40 text-gray-300 hover:text-white transition-all hover:scale-105 active:scale-95 flex items-center gap-1.5"
+          >
+            <Layers size={12} className="text-violet-400" />
+            🎨 Digital Illustration
+          </button>
+        </div>
+
+        {file && (
+          <button
+            onClick={handleClear}
+            className="text-xs px-3 py-1.5 rounded-lg glass-subtle hover:bg-rose-950/40 text-rose-300 hover:text-rose-200 border border-gray-800 hover:border-rose-800/50 flex items-center gap-1.5 transition-all shadow-sm"
+            title="Clear and remove current media"
+          >
+            <Trash2 size={13} /> Clear / Delete
+          </button>
+        )}
+      </div>
+
+      {/* Upload drop zone */}
+      <div
+        className={`drop-zone rounded-3xl p-8 text-center cursor-pointer transition-all relative overflow-hidden ${
+          dragOver ? 'active' : ''
+        }`}
+        onDragOver={(e) => {
+          e.preventDefault()
+          setDragOver(true)
+        }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={onDrop}
+        onClick={() => inputRef.current?.click()}
+      >
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime,video/x-msvideo"
+          className="hidden"
+          onChange={(e) => handleFile(e.target.files[0])}
+        />
+
+        {loading && <div className="scanline" />}
+
+        {preview ? (
+          <div className="space-y-3">
+            {isVideo ? (
+              <video
+                src={preview}
+                controls
+                className="mx-auto max-h-60 rounded-2xl shadow-2xl shadow-indigo-500/20 border border-indigo-500/20"
+              />
+            ) : (
+              <img
+                src={preview}
+                alt="preview"
+                className="mx-auto max-h-56 rounded-2xl shadow-2xl shadow-indigo-500/20 border border-indigo-500/20 transition-all hover:scale-[1.01]"
+              />
+            )}
+            <div className="flex items-center justify-center gap-2 text-xs text-gray-400 font-mono flex-wrap">
+              <span className="text-gray-200 font-medium flex items-center gap-1">
+                {isVideo ? <Film size={13} className="text-indigo-400" /> : <ImageIcon size={13} className="text-indigo-400" />}
+                {file?.name}
+              </span>
+              <span>•</span>
+              <span>{(file?.size / (1024 * 1024)).toFixed(2)} MB</span>
+              <span>•</span>
+              <span className="text-indigo-400 hover:underline">Change</span>
+              <span>•</span>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation()
+                  handleClear()
+                }}
+                className="text-rose-400 hover:text-rose-300 hover:underline flex items-center gap-1"
+              >
+                <Trash2 size={12} /> Clear / Delete
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center gap-3 text-gray-400 py-6">
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500/20 to-violet-500/20 flex items-center justify-center border border-indigo-500/20 shadow-inner">
+              <Upload size={28} className="text-indigo-400" />
+            </div>
+            <div>
+              <p className="font-semibold text-gray-200 text-sm">Drag & drop or click to upload</p>
+              <p className="text-xs text-gray-400 mt-0.5">Upload any video (MP4, WEBM) or image portrait to scan for Deepfakes</p>
+              <p className="text-[10px] text-gray-500 mt-1">MP4, WEBM, MOV, PNG, JPG — up to 100 MB</p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {file && (
+        <button
+          onClick={analyze}
+          disabled={loading}
+          className="w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-2xl font-semibold text-sm
+            bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500
+            disabled:opacity-40 transition-all shadow-xl shadow-indigo-500/25 hover:shadow-indigo-500/40 hover:scale-[1.01] active:scale-95"
+        >
+          {loading ? <Loader2 className="animate-spin" size={17} /> : <Sparkles size={17} />}
+          {loading
+            ? (isVideo ? 'Extracting Frames & Analyzing Video for Deepfakes…' : 'Running Deep Forensic & Spectral Analysis…')
+            : (isVideo ? 'Scan Video for Deepfakes (FaceForensics++ MobileNetV2)' : 'Scan Image for Deepfakes & AI Manipulation')}
+        </button>
+      )}
+
+      {error && <p className="text-sm text-red-400 glass rounded-xl px-4 py-3">{error}</p>}
+
+      {/* Results */}
+      <AnimatePresence>
+        {result && !loading && (
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
+            {/* Verdict Card */}
+            <GlassCard
+              glow={
+                result.ai_probability >= 0.65
+                  ? 'glow-rose'
+                  : result.ai_probability >= 0.35
+                  ? ''
+                  : 'glow-emerald'
+              }
+            >
+              <div className="flex flex-col md:flex-row items-center gap-6">
+                <RadialGauge value={result.ai_probability} label="AI Probability" />
+                <div className="flex-1 space-y-3 w-full">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`px-3 py-1 rounded-full text-xs font-bold border ${
+                          result.verdict.includes('AI')
+                            ? 'bg-rose-950/60 text-rose-300 border-rose-700/50'
+                            : result.verdict.includes('Uncertain')
+                            ? 'bg-amber-950/60 text-amber-300 border-amber-700/50'
+                            : 'bg-emerald-950/60 text-emerald-300 border-emerald-700/50'
+                        }`}
+                      >
+                        {result.verdict}
+                      </span>
+                      <span className="text-xs text-gray-400">{result.confidence} Confidence</span>
+                    </div>
+
+                    {/* Interactive Action Buttons */}
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={handleCopyReport}
+                        className="px-2.5 py-1 rounded-lg text-xs bg-indigo-600/20 text-indigo-300 hover:bg-indigo-600/30 border border-indigo-500/30 flex items-center gap-1.5 transition-all"
+                        title="Copy summary to clipboard"
+                      >
+                        {copied ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+                        {copied ? 'Copied!' : 'Copy Summary'}
+                      </button>
+                      <button
+                        onClick={handleExportJson}
+                        className="px-2.5 py-1 rounded-lg text-xs bg-gray-800/80 text-gray-300 hover:bg-gray-700 border border-gray-700 flex items-center gap-1.5 transition-all"
+                        title="Download full forensic JSON"
+                      >
+                        <Download size={12} /> JSON Report
+                      </button>
+                    </div>
+                  </div>
+
+                  <p className="text-sm text-gray-300 leading-relaxed">{result.explanation}</p>
+                </div>
+              </div>
+            </GlassCard>
+
+            {/* If Video Deepfake Result */}
+            {result.video_metadata && (
+              <>
+                {/* Video Metadata Card */}
+                <GlassCard>
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5">
+                      <Film size={14} className="text-indigo-400" />
+                      Video Deepfake Telemetry
+                    </h3>
+                    <span className="text-xs px-2.5 py-0.5 rounded-full font-mono bg-indigo-500/10 text-indigo-400 border border-indigo-500/30">
+                      {result.video_metadata.sampled_frames_count} Frames Sampled
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                    <div className="p-2.5 rounded-xl bg-slate-950/40 border border-gray-800">
+                      <span className="text-gray-500 text-[11px] block">Duration</span>
+                      <span className="font-mono text-gray-200 font-semibold text-sm">
+                        {result.video_metadata.duration_sec}s
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-slate-950/40 border border-gray-800">
+                      <span className="text-gray-500 text-[11px] block">Frame Rate</span>
+                      <span className="font-mono text-gray-200 font-semibold text-sm">
+                        {result.video_metadata.fps} FPS
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-slate-950/40 border border-gray-800">
+                      <span className="text-gray-500 text-[11px] block">Resolution</span>
+                      <span className="font-mono text-gray-200 font-semibold text-sm">
+                        {result.video_metadata.resolution}
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-slate-950/40 border border-gray-800">
+                      <span className="text-gray-500 text-[11px] block">Manipulated Flags</span>
+                      <span className={`font-mono font-semibold text-sm ${result.suspicious_frames_count > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+                        {result.suspicious_frames_count} frames flagged
+                      </span>
+                    </div>
+                  </div>
+                </GlassCard>
+
+                {/* Temporal Deepfake Timeline Chart */}
+                {result.frame_trajectory?.length > 0 && (
+                  <GlassCard>
+                    <div className="flex items-center justify-between mb-3">
+                      <div>
+                        <h3 className="text-xs font-bold text-gray-300 uppercase tracking-wider flex items-center gap-1.5">
+                          <Activity size={14} className="text-rose-400" />
+                          Temporal Deepfake Trajectory
+                        </h3>
+                        <p className="text-[11px] text-gray-500 mt-0.5">
+                          Probability of synthetic face swap / deepfake manipulation over video playback seconds
+                        </p>
+                      </div>
+                    </div>
+                    <VideoTimelineChart trajectory={result.frame_trajectory} />
+                  </GlassCard>
+                )}
+
+                {/* Timestamp frame inspection chips */}
+                {result.frame_trajectory?.length > 0 && (
+                  <GlassCard>
+                    <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-3 flex items-center gap-1.5">
+                      <Clock size={12} className="text-indigo-400" />
+                      Sampled Frame Timestamps
+                    </h3>
+                    <div className="flex flex-wrap gap-2">
+                      {result.frame_trajectory.map((fr, idx) => {
+                        const isHigh = fr.score >= 0.65
+                        const isMid = fr.score >= 0.35
+                        return (
+                          <div
+                            key={idx}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-mono border flex items-center gap-2 ${
+                              isHigh
+                                ? 'bg-rose-950/40 text-rose-300 border-rose-500/40'
+                                : isMid
+                                ? 'bg-amber-950/40 text-amber-300 border-amber-500/40'
+                                : 'bg-emerald-950/40 text-emerald-300 border-emerald-500/40'
+                            }`}
+                          >
+                            <span className="font-semibold">{fr.label}</span>
+                            <span className="opacity-75">({(fr.score * 100).toFixed(0)}%)</span>
+                            {isHigh && <span className="text-[10px] text-rose-400">🚩 Alert</span>}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </GlassCard>
+                )}
+              </>
+            )}
+
+            {/* If Image Forensic Result */}
+            {!result.video_metadata && (
+              <>
+                {/* Interactive Image Inspector with Live Filters and Zoom */}
+                {preview && (
+                  <GlassCard>
+                    <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5">
+                          <ZoomIn size={13} className="text-indigo-400" />
+                          Forensic Image Lens
+                        </h3>
+                        <span className="text-[11px] text-gray-500">(Hover image to magnify)</span>
+                      </div>
+
+                      {/* Filter & Zoom controls */}
+                      <div className="flex items-center gap-2">
+                        {/* View mode buttons */}
+                        <div className="flex rounded-lg p-0.5 bg-gray-900 border border-gray-800 text-xs">
+                          <button
+                            onClick={() => setViewMode('normal')}
+                            className={`px-2 py-0.5 rounded ${viewMode === 'normal' ? 'bg-indigo-600 text-white' : 'text-gray-400 hover:text-gray-200'}`}
+                          >
+                            Normal
+                          </button>
+                          <button
+                            onClick={() => setViewMode('edges')}
+                            className={`px-2 py-0.5 rounded ${viewMode === 'edges' ? 'bg-indigo-600 text-white' : 'text-gray-400 hover:text-gray-200'}`}
+                          >
+                            Edge High-Pass
+                          </button>
+                          <button
+                            onClick={() => setViewMode('invert')}
+                            className={`px-2 py-0.5 rounded ${viewMode === 'invert' ? 'bg-indigo-600 text-white' : 'text-gray-400 hover:text-gray-200'}`}
+                          >
+                            Noise Map
+                          </button>
+                        </div>
+
+                        {/* Magnification level */}
+                        <div className="flex rounded-lg p-0.5 bg-gray-900 border border-gray-800 text-[11px]">
+                          {[200, 400, 800].map((lvl) => (
+                            <button
+                              key={lvl}
+                              onClick={() => setZoomLevel(lvl)}
+                              className={`px-1.5 py-0.5 rounded ${zoomLevel === lvl ? 'bg-indigo-600 text-white' : 'text-gray-400 hover:text-gray-200'}`}
+                            >
+                              {lvl / 100}x
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div
+                      className="relative overflow-hidden rounded-2xl cursor-crosshair group bg-black/40 border border-gray-800 flex items-center justify-center"
+                      onMouseMove={handleLens}
+                    >
+                      <img
+                        src={preview}
+                        alt="uploaded inspection"
+                        className={`max-h-80 object-contain rounded-xl transition-all ${
+                          viewMode === 'edges'
+                            ? 'brightness-150 contrast-200 grayscale filter invert'
+                            : viewMode === 'invert'
+                            ? 'contrast-200 saturate-200 invert'
+                            : ''
+                        }`}
+                      />
+                      {/* Floating zoom lens */}
+                      <div
+                        className="absolute w-36 h-36 rounded-full border-2 border-indigo-400 overflow-hidden pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity"
+                        style={{
+                          left: `${lensPos.x}%`,
+                          top: `${lensPos.y}%`,
+                          transform: 'translate(-50%, -50%)',
+                          backgroundImage: `url(${preview})`,
+                          backgroundSize: `${zoomLevel}%`,
+                          backgroundPosition: `${lensPos.x}% ${lensPos.y}%`,
+                          boxShadow: '0 0 25px rgba(99,102,241,0.5), inset 0 0 15px rgba(255,255,255,0.2)',
+                        }}
+                      />
+                    </div>
+                  </GlassCard>
+                )}
+
+                {/* Forensic Radar */}
+                {f.radar && (
+                  <GlassCard>
+                    <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-2">
+                      Forensic Radar
+                    </h3>
+                    <ForensicRadar radar={f.radar} />
+                  </GlassCard>
+                )}
+
+                {/* Interactive Forensic Metrics Grid */}
+                <div>
+                  <div className="flex items-center justify-between mb-2 px-1">
+                    <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5">
+                      <Sparkles size={13} className="text-indigo-400" />
+                      Signal & Frequency Artifacts
+                    </h3>
+                    <span className="text-[11px] text-gray-500">Click any card to learn more</span>
+                  </div>
+
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    {[
+                      { label: 'Edge Density', value: f.edge_density, icon: '🔍' },
+                      { label: 'Noise σ', value: f.noise_std, icon: '📡' },
+                      { label: 'Laplacian Var', value: f.laplacian_variance, icon: '🔬' },
+                      { label: 'HF Ratio', value: f.high_freq_ratio, icon: '📊' },
+                      { label: 'Avg Entropy', value: f.channel_entropy?.average, icon: '🎲' },
+                      { label: 'Smoothness', value: f.smoothness_score, icon: '✨' },
+                      { label: 'Pattern Uniformity', value: f.pattern_uniformity, icon: '🔲' },
+                      { label: 'Compression', value: f.compression_block_score, icon: '📦' },
+                    ].map((m, i) => {
+                      const isSelected = activeMetricTooltip === m.label
+                      return (
+                        <div
+                          key={i}
+                          onClick={() => setActiveMetricTooltip(isSelected ? null : m.label)}
+                          className={`glass rounded-xl p-3 text-center cursor-pointer transition-all hover:scale-[1.02] border ${
+                            isSelected
+                              ? 'border-indigo-400/80 bg-indigo-950/40 shadow-lg shadow-indigo-500/20'
+                              : 'border-indigo-500/10 hover:border-indigo-500/30'
+                          }`}
+                        >
+                          <div className="text-base mb-0.5">{m.icon}</div>
+                          <div className="text-lg font-bold tabular-nums text-gray-100 font-mono">
+                            {typeof m.value === 'number' ? m.value.toFixed(4) : '—'}
+                          </div>
+                          <div className="text-xs text-gray-300 font-medium mt-0.5 flex items-center justify-center gap-1">
+                            {m.label}
+                            <HelpCircle size={10} className="text-indigo-400 opacity-60" />
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+
+                  {/* Explanatory metric drawer */}
+                  <AnimatePresence>
+                    {activeMetricTooltip && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        className="mt-3 p-3.5 rounded-xl bg-indigo-950/50 border border-indigo-500/30 text-xs text-indigo-200 flex items-start gap-2.5 shadow-lg"
+                      >
+                        <HelpCircle size={16} className="text-indigo-400 shrink-0 mt-0.5" />
+                        <div>
+                          <strong className="text-white">{activeMetricTooltip}: </strong>
+                          {IMAGE_METRIC_INFOS[activeMetricTooltip]}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                {/* EXIF / Camera Metadata Card */}
+                <GlassCard>
+                  <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-3">
+                    📸 Metadata & Camera Integrity
+                  </h3>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                    <div className="space-y-1">
+                      <span className="text-gray-500">Dimensions</span>
+                      <div className="font-mono text-gray-200">{f.width}×{f.height}</div>
+                    </div>
+                    <div className="space-y-1">
+                      <span className="text-gray-500">Format</span>
+                      <div className="text-gray-200">{f.format}</div>
+                    </div>
+                    <div className="space-y-1">
+                      <span className="text-gray-500">File Size</span>
+                      <div className="text-gray-200">{f.file_size_kb} KB</div>
+                    </div>
+                    <div className="space-y-1">
+                      <span className="text-gray-500">EXIF Headers</span>
+                      <div className={exif.has_exif ? 'text-emerald-400' : 'text-rose-400 font-medium'}>
+                        {exif.has_exif ? '✓ Present' : '✗ Missing (AI Indicator)'}
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      <span className="text-gray-500">Camera Device</span>
+                      <div className={exif.has_camera_info ? 'text-emerald-400' : 'text-gray-500'}>
+                        {exif.camera_make ? `${exif.camera_make} ${exif.camera_model || ''}` : 'Not detected'}
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      <span className="text-gray-500">GPS Coordinates</span>
+                      <div className={exif.has_gps ? 'text-emerald-400' : 'text-gray-500'}>
+                        {exif.has_gps ? '✓ Present' : 'None'}
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      <span className="text-gray-500">Capture Date</span>
+                      <div className="text-gray-300">{exif.datetime !== 'None' ? exif.datetime : '—'}</div>
+                    </div>
+                    <div className="space-y-1">
+                      <span className="text-gray-500">Integrity Score</span>
+                      <div className="font-mono text-gray-200">{exif.metadata_score}/1.0</div>
+                    </div>
+                  </div>
+                </GlassCard>
+
+                {/* RGB Channel Entropy */}
+                {f.channel_entropy && (
+                  <GlassCard>
+                    <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-3">
+                      RGB Spectral Channel Entropy
+                    </h3>
+                    <div className="grid grid-cols-3 gap-3">
+                      {['red', 'green', 'blue'].map((ch) => (
+                        <div key={ch} className="text-center p-2 rounded-xl bg-slate-950/40 border border-gray-800">
+                          <div
+                            className="text-lg font-bold tabular-nums font-mono"
+                            style={{
+                              color: ch === 'red' ? '#f87171' : ch === 'green' ? '#4ade80' : '#60a5fa',
+                            }}
+                          >
+                            {f.channel_entropy[ch]?.toFixed(3)}
+                          </div>
+                          <div className="text-xs text-gray-400 capitalize">{ch} Channel</div>
+                        </div>
+                      ))}
+                    </div>
+                  </GlassCard>
+                )}
+              </>
+            )}
+
+            {/* Raw output */}
+            <details className="text-xs text-gray-500">
+              <summary className="cursor-pointer hover:text-gray-300 px-1">Raw model output & full forensics</summary>
+              <pre className="mt-2 p-3 glass rounded-xl overflow-auto max-h-60 text-[11px] font-mono">
+                {JSON.stringify({ raw: result.raw_model_output, forensics: f }, null, 2)}
+              </pre>
+            </details>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  )
+}
