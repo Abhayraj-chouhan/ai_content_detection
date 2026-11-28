@@ -122,6 +122,11 @@ Opens at `http://localhost:5173`. The Vite dev server proxies `/api/*` and `/hea
 2. If the Keras model contains a `TextVectorization` layer, raw text is passed directly. Otherwise, a fallback `Tokenizer` tokenises and pads the input.
 3. Returns AI probability, verdict, confidence, raw model output, linguistic metrics (burstiness, lexical diversity), and sentence-level highlights.
 
+### Video Deepfake Detection
+1. Upload `.mp4`, `.webm`, or `.mov` video files (up to 100 MB).
+2. Uses OpenCV and FaceForensics++ fine-tuned MobileNetV2 to extract and score frames.
+3. Generates frame-by-frame deepfake trajectories, timestamp markers, and multi-frame aggregation.
+
 ---
 
 ## ⚠️ Troubleshooting
