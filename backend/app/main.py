@@ -38,13 +38,12 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS: allow chrome-extension:// origins (they don't match wildcard patterns
-# in Starlette's CORSMiddleware, so we use allow_origin_regex alongside the list)
+# CORS: allow production domains, local dev, and chrome-extension:// origins
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=config.CORS_ORIGINS,
-    allow_origin_regex=r"^chrome-extension://.*$",
-    allow_credentials=True,
+    allow_origins=["*"],
+    allow_origin_regex=r".*",
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )

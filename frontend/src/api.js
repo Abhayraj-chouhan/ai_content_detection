@@ -1,6 +1,7 @@
 import axios from 'axios'
 
-const api = axios.create({ baseURL: '/' })
+const baseURL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+const api = axios.create({ baseURL })
 
 export async function checkHealth() {
   const { data } = await api.get('/health')
