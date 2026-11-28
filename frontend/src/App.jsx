@@ -182,6 +182,7 @@ export default function App() {
 
       {/* Extension download */}
       <div
+        id="extension-section"
         className={`max-w-[1100px] w-full mx-auto px-3.5 sm:px-5 pb-6 transition-all duration-300 ${
           historyCollapsed ? '' : 'lg:mr-72'
         }`}

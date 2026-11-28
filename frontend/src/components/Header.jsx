@@ -1,4 +1,4 @@
-import { CheckCircle, XCircle, Shield, Zap, Sun, Moon } from 'lucide-react'
+import { CheckCircle, XCircle, Shield, Zap, Sun, Moon, Puzzle, Download } from 'lucide-react'
 import { motion } from 'framer-motion'
 
 function StatusPill({ ok, label, fullLabel }) {
@@ -58,6 +58,19 @@ export default function Header({ health, error, theme, onToggleTheme }) {
               </>
             )}
           </div>
+
+          {/* Quick Extension Download Button */}
+          <a
+            href="/sentinel-ai-extension.zip"
+            download="sentinel-ai-extension.zip"
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-indigo-500/20 via-purple-500/20 to-violet-500/20 hover:from-indigo-500/30 hover:to-violet-500/30 text-indigo-200 border border-indigo-500/40 hover:border-indigo-400 transition-all shadow-sm hover:scale-[1.03]"
+            title="Download Sentinel AI Chrome / Brave Extension (ZIP)"
+          >
+            <Puzzle size={13} className="text-indigo-400" />
+            <span className="hidden sm:inline">Get Extension</span>
+            <span className="sm:hidden">Extension</span>
+            <Download size={11} className="text-indigo-300" />
+          </a>
 
           {/* Theme Toggle Button */}
           <button

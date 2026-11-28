@@ -13,7 +13,9 @@ import {
   Cpu,
   Layers,
   Lock,
-  Compass
+  Compass,
+  Puzzle,
+  Download
 } from 'lucide-react'
 
 export default function AboutHero({ onSelectTab, activeTab }) {
@@ -158,6 +160,43 @@ export default function AboutHero({ onSelectTab, activeTab }) {
                     </div>
                   )
                 })}
+              </div>
+
+              {/* Browser Extension Feature Banner */}
+              <div className="mt-4 p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-indigo-950/60 via-purple-950/40 to-slate-900/60 border border-indigo-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 to-violet-500 flex items-center justify-center shadow-md shadow-indigo-500/20 shrink-0">
+                    <Puzzle size={20} className="text-white" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h4 className="text-xs sm:text-sm font-bold text-white">Sentinel AI Chrome & Brave Extension</h4>
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Free • v2.1</span>
+                    </div>
+                    <p className="text-[11px] text-gray-300 mt-0.5">
+                      Verify LinkedIn & YouTube videos and web images on-hover or right-click directly in your browser.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <a
+                    href="/sentinel-ai-extension.zip"
+                    download="sentinel-ai-extension.zip"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-semibold text-xs shadow-md shadow-indigo-500/30 transition-all hover:scale-[1.02]"
+                  >
+                    <Download size={13} />
+                    <span>Download Extension (ZIP)</span>
+                  </a>
+                  <button
+                    onClick={() => {
+                      document.getElementById('extension-section')?.scrollIntoView({ behavior: 'smooth' })
+                    }}
+                    className="px-3 py-2 rounded-xl glass-subtle hover:bg-white/10 text-gray-300 hover:text-white text-xs font-medium transition-all"
+                  >
+                    Setup Guide
+                  </button>
+                </div>
               </div>
 
               {/* Bottom Quick Bar & Badges */}
