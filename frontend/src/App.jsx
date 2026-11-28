@@ -10,6 +10,7 @@ import DeepfakeTab from './components/DeepfakeTab'
 import CombinedTab from './components/CombinedTab'
 import HistoryPanel from './components/HistoryPanel'
 import ExtensionDownload from './components/ExtensionDownload'
+import AboutHero from './components/AboutHero'
 
 const TABS = [
   { id: 'text', label: 'Text Analysis', shortLabel: 'Text', Icon: Type },
@@ -92,8 +93,11 @@ export default function App() {
           historyCollapsed ? '' : 'lg:mr-72'
         }`}
       >
+        {/* Intro & Capabilities Showcase */}
+        <AboutHero onSelectTab={setTab} activeTab={tab} />
+
         {/* Navigation Tabs */}
-        <nav className="flex gap-1 p-1 glass rounded-2xl mb-5 sm:mb-6">
+        <nav id="scanner-workspace" className="flex gap-1 p-1 glass rounded-2xl mb-5 sm:mb-6">
           {TABS.map((t) => (
             <button
               key={t.id}
