@@ -1,7 +1,4 @@
-# Ignore lockfiles and generated frontend assets from language stats
-package-lock.json linguist-generated=true
-frontend/dist/** linguist-generated=true
-**/*.min.js linguist-vendored=true
-
-# Optional: Count Jupyter Notebook code under Python instead of a separate bar
+**/package-lock.json linguist-detectable=false
+package-lock.json linguist-detectable=false
+**/dist/** linguist-detectable=false
 *.ipynb linguist-language=Python

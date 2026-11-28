@@ -138,3 +138,4 @@ Opens at `http://localhost:5173`. The Vite dev server proxies `/api/*` and `/hea
 ## 📄 License
 
 MIT
+
