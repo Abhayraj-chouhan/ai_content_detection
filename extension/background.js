@@ -45,7 +45,13 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId === "sentinel-check-text") {
     await handleTextCheck(info.selectionText, tab);
   } else if (info.menuItemId === "sentinel-check-image") {
-    await handleImageCheck(info.srcUrl, tab);
+    chrome.tabs.sendMessage(tab.id, { action: "trigger-image-verification" }, (response) => {
+      if (chrome.runtime.lastError || !response) {
+        if (info.srcUrl) {
+          handleImageCheck(info.srcUrl, tab);
+        }
+      }
+    });
   } else if (info.menuItemId === "sentinel-check-video") {
     // Notify content script to capture target video frames or URL
     chrome.tabs.sendMessage(tab.id, { action: "trigger-video-verification" }, (response) => {

@@ -119,6 +119,13 @@
       return true;
     }
 
+    if (msg.action === "trigger-image-verification") {
+      const img = findActiveImageElement();
+      verifyImageElement(img);
+      sendResponse({ ok: true });
+      return true;
+    }
+
     if (msg.action === "get-target-video-url") {
       const targetVideo = findActiveVideoElement();
       const videoUrl = targetVideo
@@ -265,17 +272,45 @@
     `;
   }
 
+  // Helper to locate active image element
+  function findActiveImageElement() {
+    let targetImg = null;
+
+    if (lastContextMenuTarget) {
+      if (lastContextMenuTarget.tagName === "IMG") {
+        targetImg = lastContextMenuTarget;
+      } else if (lastContextMenuTarget.querySelector) {
+        targetImg = lastContextMenuTarget.querySelector("img");
+      }
+
+      if (!targetImg && lastContextMenuTarget.closest) {
+        const container = lastContextMenuTarget.closest(
+          "article, .feed-shared-update-v2, .feed-shared-image, div, [data-urn]"
+        );
+        if (container) {
+          targetImg = container.querySelector("img");
+        }
+      }
+    }
+
+    if (!targetImg) {
+      const allImages = Array.from(document.querySelectorAll("img"));
+      targetImg = allImages.find((img) => (img.offsetWidth > 150 && img.offsetHeight > 150)) || allImages[0];
+    }
+
+    return targetImg;
+  }
+
   // Universal Image Element Verifier
-  function verifyImageElement(img) {
-    showCard(buildLoadingHTML("image"));
-
-    const src = img.currentSrc || img.src;
-
-    if (src && (src.startsWith("http://") || src.startsWith("https://"))) {
-      chrome.runtime.sendMessage({ action: "scan-image-url", imageUrl: src });
+  async function verifyImageElement(img) {
+    if (!img) {
+      showCard(buildErrorHTML("No image found under cursor or on this section of the page."));
       return;
     }
 
+    showCard(buildLoadingHTML("image"));
+
+    // 1. Try canvas extraction directly from rendered image in browser memory
     try {
       const canvas = document.createElement("canvas");
       canvas.width = img.naturalWidth || img.width || 300;
@@ -287,13 +322,39 @@
         chrome.runtime.sendMessage({ action: "scan-image-data", imageData: dataUrl });
         return;
       }
-    } catch (_) {}
-
-    if (src) {
-      chrome.runtime.sendMessage({ action: "scan-image-url", imageUrl: src });
-    } else {
-      showCard(buildErrorHTML("Could not extract image source stream."));
+    } catch (err) {
+      console.log("Canvas capture tainted by CORS, trying fallback:", err.message);
     }
+
+    const src = img.currentSrc || img.src;
+
+    // 2. Fallback: fetch image inside the webpage context (preserves cookies/referrer)
+    if (src) {
+      try {
+        const res = await fetch(src, { mode: "cors" });
+        if (res.ok) {
+          const blob = await res.blob();
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            chrome.runtime.sendMessage({ action: "scan-image-data", imageData: reader.result });
+          };
+          reader.readAsDataURL(blob);
+          return;
+        }
+      } catch (_) {}
+    }
+
+    // 3. Fallback: Ask background service worker to capture the visible tab
+    const rect = img.getBoundingClientRect();
+    chrome.runtime.sendMessage({
+      action: "scan-video-screen",
+      rect: {
+        x: Math.max(0, rect.x),
+        y: Math.max(0, rect.y),
+        width: rect.width,
+        height: rect.height,
+      },
+    });
   }
 
   function attachImageButtons() {
